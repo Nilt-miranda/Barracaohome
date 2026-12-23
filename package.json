@@ -10,6 +10,7 @@
     "test": "node --test test/*.test.cjs"
   },
   "dependencies": {
+    "@puckeditor/core": "0.24.0",
     "@zxing/library": "^0.23.0",
     "lucide-react": "^1.17.0",
     "next": "16.2.7",

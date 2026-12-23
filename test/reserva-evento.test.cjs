@@ -132,3 +132,23 @@ test('link do WhatsApp usa so os digitos do numero e codifica a mensagem', () =>
   );
   assert.equal(linkWhatsApp('', 'oi'), 'https://wa.me/?text=oi');
 });
+
+test('adicionais (ex.: bolo) entram na estimativa e na mensagem; por pessoa ou valor fixo', () => {
+  const comAdicionais = { ...cardapio, adicionais: [
+    { nome: 'Bolo', preco: 12, cobranca: 'POR_PESSOA' },
+    { nome: 'Decoração', preco: 300, cobranca: 'FIXO' },
+    { nome: 'Garçom extra', preco: null, cobranca: 'FIXO' },
+  ] };
+  const e = estimarEvento({ ...ok, adicionais: ['Bolo', 'Decoração'] }, comAdicionais);
+  assert.deepEqual(e.itens.slice(-2), [{ rotulo: 'Bolo (25 pessoas)', valor: 300 }, { rotulo: 'Decoração', valor: 300 }]);
+  assert.equal(e.total, 25 * 85 + 300 + 300);
+  assert.equal(e.completo, true);
+  // Adicional "a combinar" deixa o total parcial.
+  assert.equal(estimarEvento({ ...ok, adicionais: ['Garçom extra'] }, comAdicionais).completo, false);
+  // Nome que nao existe mais no cardapio (removido no painel) e ignorado.
+  assert.equal(estimarEvento({ ...ok, adicionais: ['Fantasma'] }, comAdicionais).itens.length, 2);
+  const m = mensagemReserva({ ...ok, adicionais: ['Bolo', 'Fantasma'] }, comAdicionais);
+  assert.match(m, /\n\*Adicionais:\* Bolo\n/);
+  // Sem adicionais marcados, nada muda na mensagem.
+  assert.doesNotMatch(mensagemReserva(ok, comAdicionais), /Adicionais/);
+});

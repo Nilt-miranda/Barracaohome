@@ -6,38 +6,46 @@ import toast from 'react-hot-toast';
 import {
   COM_BUFFET, SERVICOS, TIPOS_EVENTO, completarHora, estimarEvento, formatarReais, linkWhatsApp, mascaraHora,
   mensagemReserva, reservaVazia, validarReserva,
-  type ReservaEvento as Reserva,
+  type Adicional, type CardapioEventos, type ReservaEvento as Reserva,
 } from '../../lib/reserva-evento';
-import { CARDAPIO_EVENTOS as CARDAPIO, NOTA_BUFFETS, WHATSAPP_EVENTOS } from '../../lib/site';
 import { IconeWhatsApp } from './icones';
 
 const INPUT =
-  'w-full rounded-none border-b border-[#F1E9D5]/30 bg-transparent py-2.5 text-base text-[#F1E9D5] placeholder-[#E7E0D2]/40 transition-colors focus:border-[#C98732] focus:outline-none [color-scheme:dark]';
+  'mt-2 w-full rounded-xl border border-transparent bg-[var(--alto)] px-4 py-3 text-base text-[var(--titulo)] placeholder:text-[var(--muito-suave)] transition-colors hover:border-[var(--borda)] focus:border-[var(--botao)] focus:outline-none [color-scheme:var(--esquema)]';
 
 // Lista do select: o navegador abre com fundo próprio, então a cor vai em cada opção.
-const OPCAO = 'bg-[#2B4433] text-[#F1E9D5]';
+const OPCAO = 'bg-[var(--fundo)] text-[var(--titulo)]';
 
-// Cartão de escolha (radio/checkbox escondido): dourado quando marcado.
+// Cartão de escolha (radio/checkbox escondido): cor dos botões quando marcado.
 const cartao = (marcado: boolean) =>
-  `cursor-pointer border px-4 py-3 text-base transition-colors has-[:focus-visible]:border-[#C98732] ${
-    marcado ? 'border-[#C98732] bg-[#C98732] font-medium text-[#171512]' : 'border-[#F1E9D5]/30 text-[#F1E9D5] hover:border-[#F1E9D5]/60'
+  `cursor-pointer rounded-xl px-4 py-3 text-base transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--botao)] ${
+    marcado ? 'bg-[var(--botao)] font-semibold text-[var(--botao-texto)]' : 'bg-[var(--alto)] text-[var(--titulo)] hover:bg-[color-mix(in_srgb,var(--titulo)_10%,transparent)]'
   }`;
 
 const precoPorPessoa = (valor: number | null) => (valor === null ? 'a combinar' : `${formatarReais(valor)} por pessoa`);
+const precoAdicional = (a: Adicional) =>
+  a.preco === null ? 'a combinar' : a.cobranca === 'POR_PESSOA' ? `${formatarReais(a.preco)} por pessoa` : formatarReais(a.preco);
 
 function Campo({ rotulo, htmlFor, className = '', children }: {
   rotulo: string; htmlFor: string; className?: string; children: React.ReactNode;
 }) {
   return (
     <div className={className}>
-      <label htmlFor={htmlFor} className="block text-sm text-[#E7E0D2]/70">{rotulo}</label>
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-[var(--suave)]">{rotulo}</label>
       {children}
     </div>
   );
 }
 
-export default function ReservaEvento() {
+// Conteúdo vem da página (publicado na aba "Site" do painel ou o padrão do código).
+export default function ReservaEvento({ cardapio: CARDAPIO, notaBuffets: NOTA_BUFFETS, whatsapp: WHATSAPP_EVENTOS }: {
+  cardapio: CardapioEventos; notaBuffets: string; whatsapp: string;
+}) {
   const [f, setF] = useState<Reserva>(reservaVazia);
+  const alternarAdicional = (nome: string) => setF((atual) => {
+    const marcados = atual.adicionais ?? [];
+    return { ...atual, adicionais: marcados.includes(nome) ? marcados.filter((n) => n !== nome) : [...marcados, nome] };
+  });
   const set = (campo: 'nome' | 'pessoas' | 'tipo' | 'servico' | 'carne' | 'data' | 'observacoes') =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
       setF((atual) => ({ ...atual, [campo]: e.target.value }));
@@ -70,63 +78,83 @@ export default function ReservaEvento() {
   };
 
   return (
-    <form onSubmit={enviar} noValidate className="grid grid-cols-6 gap-x-6 gap-y-7">
+    <form onSubmit={enviar} noValidate className="grid grid-cols-6 gap-x-4 gap-y-5">
       <Campo rotulo="Nome" htmlFor="ev-nome" className="col-span-6">
         <input id="ev-nome" value={f.nome} onChange={set('nome')} placeholder="Seu nome" autoComplete="name" className={INPUT} />
       </Campo>
 
       <Campo rotulo="Número de pessoas" htmlFor="ev-pessoas" className="col-span-6 sm:col-span-2">
         <input id="ev-pessoas" value={f.pessoas} onChange={set('pessoas')} placeholder={`Mínimo ${CARDAPIO.minimoPessoas}`} inputMode="numeric" aria-describedby="ev-pessoas-ajuda" className={INPUT} />
-        <p id="ev-pessoas-ajuda" className="mt-1.5 text-xs text-[#E7E0D2]/50">De {CARDAPIO.minimoPessoas} a {CARDAPIO.capacidadeSalao} pessoas</p>
+        <p id="ev-pessoas-ajuda" className="mt-1.5 text-xs text-[var(--muito-suave)]">De {CARDAPIO.minimoPessoas} a {CARDAPIO.capacidadeSalao} pessoas</p>
       </Campo>
 
       <Campo rotulo="Tipo de evento" htmlFor="ev-tipo" className="col-span-6 sm:col-span-4">
         <div className="relative">
-          <select id="ev-tipo" value={f.tipo} onChange={set('tipo')} className={`${INPUT} cursor-pointer appearance-none pr-7 ${f.tipo ? '' : 'text-[#E7E0D2]/40'}`}>
+          <select id="ev-tipo" value={f.tipo} onChange={set('tipo')} className={`${INPUT} cursor-pointer appearance-none pr-10 ${f.tipo ? '' : 'text-[var(--muito-suave)]'}`}>
             <option value="" className={OPCAO}>Selecione</option>
             {TIPOS_EVENTO.map((t) => <option key={t} value={t} className={OPCAO}>{t}</option>)}
           </select>
-          <ChevronDown size={18} className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-[#E7E0D2]/60" aria-hidden />
+          <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 mt-1 -translate-y-1/2 text-[var(--suave)]" aria-hidden />
         </div>
       </Campo>
 
       <fieldset className="col-span-6">
-        <legend className="text-sm text-[#E7E0D2]/70">O que você precisa</legend>
-        <div className="mt-2.5 grid grid-cols-2 gap-3">
+        <legend className="text-sm font-medium text-[var(--suave)]">O que você precisa</legend>
+        <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--alto)] p-1.5">
           {SERVICOS.map((s) => (
-            <label key={s} className={`${cartao(f.servico === s)} text-center`}>
+            <label key={s} className={`cursor-pointer rounded-xl px-4 py-2.5 text-center text-base transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--botao)] ${
+              f.servico === s ? 'bg-[var(--botao)] font-semibold text-[var(--botao-texto)]' : 'text-[var(--titulo)] hover:bg-[color-mix(in_srgb,var(--titulo)_6%,transparent)]'
+            }`}>
               <input type="radio" name="ev-servico" value={s} checked={f.servico === s} onChange={set('servico')} className="sr-only" />
               {s}
             </label>
           ))}
         </div>
-        {comBuffet && <p className="mt-2.5 text-sm text-[#E7E0D2]/60">Com buffet, o aluguel do salão sai de graça.</p>}
+        {comBuffet && <p className="mt-2.5 text-sm text-[var(--suave)]">Com buffet, o aluguel do salão sai de graça.</p>}
       </fieldset>
 
       {comBuffet && (
         <fieldset className="col-span-6">
-          <legend className="text-sm text-[#E7E0D2]/70">Buffet</legend>
+          <legend className="text-sm font-medium text-[var(--suave)]">Buffet</legend>
           <div className="mt-2.5 grid gap-3 sm:grid-cols-3">
             {CARDAPIO.buffets.map((b) => (
               <label key={b.nome} className={cartao(f.buffet === b.nome)}>
                 <input type="radio" name="ev-buffet" value={b.nome} checked={f.buffet === b.nome} onChange={escolherBuffet} className="sr-only" />
                 <span className="block">{b.nome}</span>
-                <span className={`block text-sm ${f.buffet === b.nome ? 'text-[#171512]/80' : 'text-[#E7E0D2]/60'}`}>{precoPorPessoa(b.precoPorPessoa)}</span>
+                <span className={`block text-sm ${f.buffet === b.nome ? 'text-[var(--botao-texto)]/80' : 'text-[var(--suave)]'}`}>{precoPorPessoa(b.precoPorPessoa)}</span>
               </label>
             ))}
           </div>
-          <p className="mt-2.5 text-sm text-[#E7E0D2]/60">{NOTA_BUFFETS}</p>
+          {NOTA_BUFFETS && <p className="mt-2.5 text-sm text-[var(--suave)]">{NOTA_BUFFETS}</p>}
           {buffet?.carnes?.length ? (
             <Campo rotulo="Carne" htmlFor="ev-carne" className="mt-5 sm:w-1/2">
               <div className="relative">
-                <select id="ev-carne" value={f.carne} onChange={set('carne')} className={`${INPUT} cursor-pointer appearance-none pr-7 ${f.carne ? '' : 'text-[#E7E0D2]/40'}`}>
+                <select id="ev-carne" value={f.carne} onChange={set('carne')} className={`${INPUT} cursor-pointer appearance-none pr-10 ${f.carne ? '' : 'text-[var(--muito-suave)]'}`}>
                   <option value="" className={OPCAO}>Selecione</option>
                   {buffet.carnes.map((c) => <option key={c} value={c} className={OPCAO}>{c}</option>)}
                 </select>
-                <ChevronDown size={18} className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-[#E7E0D2]/60" aria-hidden />
+                <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 mt-1 -translate-y-1/2 text-[var(--suave)]" aria-hidden />
               </div>
             </Campo>
           ) : null}
+        </fieldset>
+      )}
+
+      {(CARDAPIO.adicionais ?? []).length > 0 && (
+        <fieldset className="col-span-6">
+          <legend className="text-sm font-medium text-[var(--suave)]">Adicionais (opcional)</legend>
+          <div className="mt-2.5 grid gap-3 sm:grid-cols-3">
+            {(CARDAPIO.adicionais ?? []).map((a) => {
+              const marcado = (f.adicionais ?? []).includes(a.nome);
+              return (
+                <label key={a.nome} className={cartao(marcado)}>
+                  <input type="checkbox" checked={marcado} onChange={() => alternarAdicional(a.nome)} className="sr-only" />
+                  <span className="block">{a.nome}</span>
+                  <span className={`block text-sm ${marcado ? 'text-[var(--botao-texto)]/80' : 'text-[var(--suave)]'}`}>{precoAdicional(a)}</span>
+                </label>
+              );
+            })}
+          </div>
         </fieldset>
       )}
 
@@ -146,39 +174,39 @@ export default function ReservaEvento() {
         <textarea id="ev-obs" value={f.observacoes} onChange={set('observacoes')} rows={2} maxLength={500} placeholder="Conte um pouco sobre o que você está pensando" className={`${INPUT} resize-none`} />
       </Campo>
 
-      <div className="col-span-6 border-t border-[#F1E9D5]/20 pt-6" aria-live="polite">
-        <p className="text-sm text-[#E7E0D2]/70">Estimativa</p>
+      <div className="col-span-6 mt-1 rounded-2xl bg-[var(--alto)] p-5" aria-live="polite">
+        <p className="text-sm font-medium text-[var(--suave)]">Estimativa</p>
         {estimativa ? (
           <>
           <dl className="mt-3 space-y-2">
             {estimativa.itens.map((i) => (
               <div key={i.rotulo} className="flex items-baseline justify-between gap-4">
                 <dt>{i.rotulo}</dt>
-                <dd className={`shrink-0 ${i.valor === null || i.incluso ? 'text-[#E7E0D2]/50' : ''}`}>{reais(i)}</dd>
+                <dd className={`shrink-0 ${i.valor === null || i.incluso ? 'text-[var(--muito-suave)]' : ''}`}>{reais(i)}</dd>
               </div>
             ))}
-            <div className="flex items-baseline justify-between gap-4 pt-2 text-xl text-[#F1E9D5] [font-family:Bitter,Georgia,serif]">
+            <div className="flex items-baseline justify-between gap-4 border-t border-[var(--borda)] pt-3 text-xl text-[var(--titulo)] [font-family:Fraunces,Georgia,serif]">
               <dt>{estimativa.completo ? 'Total estimado' : 'Total parcial'}</dt>
-              <dd>{formatarReais(estimativa.total)}</dd>
+              <dd className="tabular-nums text-[var(--destaque-texto)]">{formatarReais(estimativa.total)}</dd>
             </div>
           </dl>
           {!estimativa.completo && (
-            <p className="mt-2 text-sm text-[#E7E0D2]/60">Os itens &quot;a combinar&quot; entram no valor final.</p>
+            <p className="mt-2 text-sm text-[var(--suave)]">Os itens &quot;a combinar&quot; entram no valor final.</p>
           )}
-          {estimativa.avisos.map((a) => <p key={a} className="mt-2 text-sm text-[#E5B66F]">{a}</p>)}
+          {estimativa.avisos.map((a) => <p key={a} className="mt-2 text-sm text-[var(--aviso)]">{a}</p>)}
           </>
         ) : (
-          <p className="mt-3 text-[#E7E0D2]/50">Escolha entre só o salão ou salão com buffet para ver a estimativa.</p>
+          <p className="mt-3 text-[var(--muito-suave)]">Escolha entre só o salão ou salão com buffet para ver a estimativa.</p>
         )}
         {CARDAPIO.bebidasPorPessoa !== null && (
-          <p className="mt-3 text-sm text-[#E7E0D2]/60">* Bebidas não alcoólicas: {formatarReais(CARDAPIO.bebidasPorPessoa)} por pessoa.</p>
+          <p className="mt-3 text-sm text-[var(--suave)]">* Bebidas não alcoólicas: {formatarReais(CARDAPIO.bebidasPorPessoa)} por pessoa.</p>
         )}
-        <p className="mt-1.5 text-sm text-[#E7E0D2]/60">O valor final é combinado com a nossa equipe pelo WhatsApp.</p>
+        <p className="mt-1.5 text-sm text-[var(--suave)]">O valor final é combinado com a nossa equipe pelo WhatsApp.</p>
       </div>
 
       <button
         type="submit"
-        className="col-span-6 mt-1 flex items-center justify-center gap-2.5 bg-[#C98732] px-6 py-4 text-base font-medium text-[#171512] transition-colors hover:bg-[#d7953f] sm:justify-self-start"
+        className="col-span-6 mt-1 flex items-center justify-center gap-2.5 rounded-full bg-[var(--botao)] px-7 py-4 text-base font-semibold text-[var(--botao-texto)] transition-colors hover:bg-[var(--botao-hover)] sm:justify-self-start"
       >
         <IconeWhatsApp size={20} />
         Falar com a gente pelo WhatsApp

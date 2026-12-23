@@ -9,6 +9,7 @@ export type ReservaEvento = {
   inicio: string; // hh:mm
   termino: string; // hh:mm, opcional
   observacoes: string;
+  adicionais?: string[]; // nomes dos adicionais marcados (ex.: 'Bolo')
 };
 
 export const TIPOS_EVENTO = [
@@ -27,17 +28,25 @@ export const COM_BUFFET = 'Salão com buffet';
 /** Valores em reais; null = ainda não definido pelo restaurante (aparece "a combinar"). */
 export type Buffet = { nome: string; precoPorPessoa: number | null; carnes?: string[] };
 
+/** Extra que a pessoa marca na calculadora (ex.: bolo). Cobrado por pessoa ou valor fixo. */
+export type Adicional = { nome: string; preco: number | null; cobranca: 'POR_PESSOA' | 'FIXO' };
+
 export type CardapioEventos = {
   salao: number | null; // aluguel do salão, valor fixo; com buffet o aluguel sai de graça
   capacidadeSalao: number;
   minimoPessoas: number;
   buffets: Buffet[];
   bebidasPorPessoa: number | null; // só informativo: aparece como nota na estimativa
+  adicionais?: Adicional[]; // criados pela Taci na aba "Site" do painel
 };
+
+/** Adicionais marcados que ainda existem no cardápio (nome sumiu = ignorado). */
+const adicionaisEscolhidos = (r: Pick<ReservaEvento, 'adicionais'>, cardapio: CardapioEventos) =>
+  (cardapio.adicionais ?? []).filter((a) => (r.adicionais ?? []).includes(a.nome));
 
 export const reservaVazia: ReservaEvento = {
   nome: '', pessoas: '', tipo: '', servico: '', buffet: '', carne: '',
-  data: '', inicio: '', termino: '', observacoes: '',
+  data: '', inicio: '', termino: '', observacoes: '', adicionais: [],
 };
 
 const buffetEscolhido = (r: Pick<ReservaEvento, 'servico' | 'buffet'>, cardapio: CardapioEventos) =>
@@ -98,7 +107,7 @@ const quantas = (pessoas: number) => `${pessoas} ${pessoas === 1 ? 'pessoa' : 'p
  * Devolve null enquanto o serviço não foi escolhido.
  */
 export function estimarEvento(
-  r: Pick<ReservaEvento, 'servico' | 'pessoas' | 'buffet' | 'carne'>,
+  r: Pick<ReservaEvento, 'servico' | 'pessoas' | 'buffet' | 'carne' | 'adicionais'>,
   cardapio: CardapioEventos,
 ): Estimativa | null {
   if (!SERVICOS.includes(r.servico)) return null;
@@ -114,6 +123,11 @@ export function estimarEvento(
     itens.push({ rotulo: 'Aluguel do salão', valor: 0, incluso: true });
   } else {
     itens.push({ rotulo: 'Aluguel do salão', valor: cardapio.salao });
+  }
+  for (const a of adicionaisEscolhidos(r, cardapio)) {
+    itens.push(a.cobranca === 'POR_PESSOA'
+      ? { rotulo: comPessoas(a.nome), valor: porPessoa(a.preco) }
+      : { rotulo: a.nome, valor: a.preco });
   }
 
   const avisos: string[] = [];
@@ -144,6 +158,8 @@ export function mensagemReserva(r: ReservaEvento, cardapio?: CardapioEventos): s
     `*Serviço:* ${r.servico}`,
   ];
   if (r.servico === COM_BUFFET && r.buffet) linhas.push(`*Buffet:* ${r.buffet}${r.carne ? ` (${r.carne.toLowerCase()})` : ''}`);
+  const extras = cardapio ? adicionaisEscolhidos(r, cardapio).map((a) => a.nome) : (r.adicionais ?? []);
+  if (extras.length) linhas.push(`*Adicionais:* ${extras.join(', ')}`);
   linhas.push(
     `*Data:* ${formatData(r.data)}`,
     `*Horário:* ${r.termino ? `${r.inicio} às ${r.termino}` : `a partir das ${r.inicio}`}`,

@@ -6,10 +6,10 @@ export default function Marca({ tamanho = 40 }: { tamanho?: number }) {
       <Image unoptimized loading="eager" width={tamanho} height={tamanho}
         src="/logo.webp"
         alt=""
-        className="rounded-full object-cover"
+        className="rounded-xl object-cover"
         style={{ width: tamanho, height: tamanho }}
       />
-      <span className="text-lg font-medium leading-none text-[#F1E9D5] [font-family:Bitter,Georgia,serif]">
+      <span className="text-lg font-semibold leading-none tracking-tight text-[var(--titulo,#F1E9D5)] [font-family:Fraunces,Georgia,serif]">
         Barracão da Praça
       </span>
     </span>
